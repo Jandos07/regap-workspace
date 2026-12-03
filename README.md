@@ -4,7 +4,7 @@
 
 Re:Gap helps researchers organize literature, inspect limitations, explore candidate research gaps, and translate research questions into concrete experiment plans. Its interactive perspective graph displays links between papers and gap candidates.
 
-> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional and labeled. Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless exported. There is no automatic PDF/AI analysis, authentication, or shared database yet.
+> **Scope:** Re:Gap supports real scholarly search/import and a human-reviewed evidence workflow. Bundled examples are fictional, labeled and hidden by default. Metadata retrieval does not verify scientific claims; source passages and gap decisions need human review. Records stay in this browser unless exported. There is no automatic PDF/AI analysis, authentication, or shared database yet.
 
 ## What works
 
@@ -16,6 +16,7 @@ Re:Gap helps researchers organize literature, inspect limitations, explore candi
 - **Research notebook:** Export real paper records, passages, gap review history and linked experiment plans as Markdown using **Export research notebook**. Fictional seed records are excluded.
 - **Gap explorer:** Create your own candidate research questions, link them to papers, inspect evidence, shortlist ideas, delete your own candidates, and create experiments from them. Custom gaps are saved locally. The graph prioritizes papers linked to the visible gaps.
 - **Experiment planning:** Save hypotheses, baselines, and success metrics; track status as planned, in progress, or completed; delete plans.
+- **Result comparison:** On any experiment, **Record result** logs one sample's original vs. adversarially perturbed outcome (attack, ε, predicted label, confidence, an optional Grad-CAM heatmap image and an optional heatmap similarity score). Results appear in a side-by-side panel with per-experiment totals: how often the prediction changed, mean confidence shift and mean similarity. Heatmaps are downscaled to 256 px in the browser so they fit in local storage.
 - **Usability:** Dark/light theme, responsive navigation, keyboard search (**⌘/Ctrl + K** or **/**), draggable graph with keyboard rotation (arrow keys while a graph control is focused), reduced-motion support, and validated JSON export/import of locally stored user data.
 
 All interactive state is stored in browser `localStorage` (per browser/device). It is **not synchronized** across teammates or sessions on different devices. Exported JSON can be re-imported using **Import backup**. Import validates the version and linked records, then asks for confirmation before replacing local workspace content. It includes custom papers, custom candidate gaps, shortlists, and experiment plans.
@@ -33,7 +34,7 @@ The graph uses native WebGL with a fallback, displaying up to **16 gaps, 28 pape
 6. **Plan an experiment** with a hypothesis, baseline and metric. Plans do not imply experiments were conducted.
 7. Export a **research notebook** for inspection and **workspace JSON** for restoration.
 
-Workspace exports now use version 2, including provenance, evidence and reviews. Version 1 backups remain accepted. Existing browser storage keys are retained so manual entries survive the upgrade. Imports check references to papers and passages. Deletion guards preserve evidence linked to candidates and papers used in review history.
+Workspace exports now use version 3, which adds experiment results (with heatmaps embedded as data URLs). Version 1 and 2 backups remain accepted. Existing browser storage keys are retained so manual entries survive the upgrade. Imports check references to papers and passages. Deletion guards preserve evidence linked to candidates and papers used in review history.
 
 ### Scholarly API configuration
 
@@ -69,6 +70,32 @@ Run the data regression tests directly with:
 pnpm test:unit
 ```
 
+## Capstone case study and demo flow
+
+A fresh workspace contains **no records**. The built-in illustrative samples are hidden by default and can be shown again from **Library tools → Show illustrative samples**; samples that your own records still link to always stay visible, so saved links never break. Exports and the research notebook never include samples.
+
+The overview opens on the configured case study (`apps/web/lib/case-study.ts`): *Can small, imperceptible pixel perturbations fool an image classifier while leaving its Grad-CAM explanation heatmap looking plausible?* (CIFAR-10 subset, ResNet-18, Grad-CAM, FGSM). It is guidance only and creates nothing. Its four steps track your own records:
+
+1. **Import the core papers.** Each reading has a **Find** button that searches OpenAlex/Crossref for its exact title, so the stored metadata comes from the real source.
+2. **Quote the evidence** with page numbers and mark each passage source-checked.
+3. **Define the gap** and cite the passages behind it.
+4. **Plan the experiment and record results.** Each result stores the original and FGSM-perturbed prediction, confidence, Grad-CAM overlay and an optional heatmap-similarity score; the comparison panel shows them side by side, and the **Traceability** view follows Paper → Evidence → Gap → Experiment.
+
+## Design
+
+The interface uses an academic, print-inspired system defined in `apps/web/app/academic.css`, loaded after the earlier style layers: paper-white and ink-blue themes, an Oxford-navy accent with a gold rule, Source Serif 4 headings (self-hosted, SIL OFL; licence in `app/fonts/`) and Geist for interface text. Both themes use the same tokens, so new components only need the `--rg-*` variables.
+
+## Deploy on your own domain
+
+The app has no hardcoded hostnames. To publish it:
+
+1. Import the repository in [Vercel](https://vercel.com/new) and set **Root Directory** to `apps/web` (framework: Next.js; install and build commands are detected from pnpm and Turbo).
+2. Optionally add `OPENALEX_API_KEY` as a server environment variable.
+3. Deploy. Without further settings, link previews use the project's production URL automatically.
+4. To use your own domain, add it under **Project → Settings → Domains**, follow the DNS records Vercel shows, then set `NEXT_PUBLIC_SITE_URL=https://your-domain` and redeploy.
+
+Any Node.js 24 host works as well: `pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=web && pnpm --filter web start` (listens on port 3000; set `PORT` to change it). Security headers are configured in `apps/web/next.config.js`. Because records live in each visitor's browser, a deployment stores no research data on the server.
+
 ## Repository structure
 
 ```text
@@ -76,7 +103,8 @@ apps/web/
   app/
     layout.tsx              Fonts, metadata, and styles
     page.tsx                App entry point
-    workspace.css           Research workspace design system
+    academic.css            Academic theme: tokens, typography, case study
+    workspace.css           Research workspace base styles
     globals.css             Tailwind and base tokens
   components/
     immersive-workspace.tsx Main flows, navigation, inspector, forms
@@ -84,7 +112,8 @@ apps/web/
     research-graph.tsx      Interactive perspective graph
     research-workspace.tsx  Original prototype, kept for reference
   lib/
-    demo-data.ts            Fictional research examples
+    case-study.ts           Capstone case study and workflow progress
+    demo-data.ts            Fictional research examples (hidden by default)
     research-data.ts        Runtime validation and source links
     research-data.test.mjs  Data/backup integrity regression tests
   hooks/
