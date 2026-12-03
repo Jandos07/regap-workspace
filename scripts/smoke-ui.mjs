@@ -43,12 +43,20 @@ async function run() {
 	}
 
 	assert.equal(
-		await page
-			.getByRole("heading", { name: /Knowledge constellation/ })
-			.count(),
+		await page.getByRole("heading", { name: "Research overview" }).count(),
 		1,
 	);
-	// The atlas is rendered from real research records, not static mock data.
+	// A fresh workspace shows no illustrative records: guidance only, no data.
+	assert.equal(await page.locator(".case-study").count(), 1);
+	assert.equal(await page.locator(".atlas-empty-map").count(), 1);
+	assert.equal(await page.locator(".graph-node.atlas-node").count(), 0);
+	await page.screenshot({
+		path: `${screenshotDir}/00-desktop-empty-workspace.png`,
+		fullPage: true,
+		animations: "disabled",
+	});
+	// Samples can be shown again on demand; the graph then renders them.
+	await page.getByRole("button", { name: "Show illustrative samples" }).click();
 	assert.equal(await page.locator(".atlas-workspace").count(), 1);
 	assert.equal(
 		(await page.locator(".graph-node.atlas-node").count()) >= 5,

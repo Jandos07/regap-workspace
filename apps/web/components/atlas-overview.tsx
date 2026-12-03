@@ -7,8 +7,10 @@ import {
 	FlaskConical,
 	Network,
 	Plus,
+	Search,
 	Share2,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Gap, Paper } from "@/lib/demo-data";
 import type { Experiment } from "@/lib/research-data";
 import { ResearchGraph } from "./research-graph";
@@ -25,6 +27,9 @@ type Props = {
 	onAddPaper: () => void;
 	onViewGaps: () => void;
 	onViewLibrary: () => void;
+	onFindPapers: () => void;
+	guide?: ReactNode;
+	showingSamples: boolean;
 };
 
 export function AtlasOverview({
@@ -39,6 +44,9 @@ export function AtlasOverview({
 	onAddPaper,
 	onViewGaps,
 	onViewLibrary,
+	onFindPapers,
+	guide,
+	showingSamples,
 }: Props) {
 	const sourceIds = new Set(gaps.flatMap((gap) => gap.sourceIds));
 	const supported = papers.filter((paper) => sourceIds.has(paper.id)).length;
@@ -49,19 +57,22 @@ export function AtlasOverview({
 	const completed = experiments.filter((e) => e.status === "complete").length;
 	const planned = experiments.filter((e) => e.status === "planned").length;
 	const total = experiments.length;
+	const isEmpty =
+		papers.length === 0 && gaps.length === 0 && experiments.length === 0;
 
 	return (
 		<div className="atlas-overview">
+			{guide}
 			<section className="atlas-workspace">
 				<header className="atlas-workspace-heading">
 					<div>
 						<p className="atlas-kicker">
-							<Network size={13} /> RESEARCH INTELLIGENCE / MAP
+							<Network size={13} /> Evidence map
 						</p>
-						<h2>Explore your research space.</h2>
+						<h2>How your sources connect</h2>
 						<p>
-							Trace evidence between papers, unresolved questions, and
-							experiments. Every connection is yours to verify.
+							Papers, candidate gaps and experiments, joined by the evidence
+							links you recorded. Select a node to inspect its sources.
 						</p>
 					</div>
 					<div className="atlas-workspace-stats">
@@ -83,19 +94,36 @@ export function AtlasOverview({
 					</div>
 				</header>
 
-				<ResearchGraph
-					papers={papers}
-					gaps={gaps}
-					experiments={experiments}
-					selectedId={selectedId}
-					onSelectPaper={onSelectPaper}
-					onSelectGap={onSelectGap}
-					onSelectExperiment={onSelectExperiment}
-				/>
+				{isEmpty ? (
+					<div className="atlas-empty-map">
+						<Network size={22} aria-hidden="true" />
+						<strong>The map is empty until you import a source</strong>
+						<p>
+							Nothing here is generated. Import a real paper and each link you
+							record will appear as an edge on this map.
+						</p>
+						<button type="button" onClick={onFindPapers}>
+							<Search size={15} /> Find papers
+						</button>
+					</div>
+				) : (
+					<ResearchGraph
+						papers={papers}
+						gaps={gaps}
+						experiments={experiments}
+						selectedId={selectedId}
+						onSelectPaper={onSelectPaper}
+						onSelectGap={onSelectGap}
+						onSelectExperiment={onSelectExperiment}
+					/>
+				)}
 				<footer className="atlas-context-bar">
 					<span>
-						<i /> Illustrative records are labeled as demo data. Connections
-						indicate saved evidence links, not proven novelty.
+						<i />{" "}
+						{showingSamples
+							? "Illustrative samples are shown and labeled. "
+							: ""}
+						Edges are recorded evidence links, not proof of novelty.
 					</span>
 					<button type="button" onClick={onViewLibrary}>
 						Browse library <ArrowRight size={14} />
@@ -106,7 +134,7 @@ export function AtlasOverview({
 			<div className="atlas-insight-cards">
 				<section className="atlas-insight-card">
 					<div className="atlas-insight-title">
-						<span>01 / EVIDENCE</span>
+						<span>Evidence</span>
 						<BookOpen size={16} />
 					</div>
 					<h3>Source coverage</h3>
@@ -124,7 +152,7 @@ export function AtlasOverview({
 
 				<section className="atlas-insight-card">
 					<div className="atlas-insight-title">
-						<span>02 / RESEARCH QUESTIONS</span>
+						<span>Research questions</span>
 						<Share2 size={16} />
 					</div>
 					<h3>Evidence depth</h3>
@@ -150,7 +178,7 @@ export function AtlasOverview({
 
 				<section className="atlas-insight-card">
 					<div className="atlas-insight-title">
-						<span>03 / VALIDATION</span>
+						<span>Validation</span>
 						<FlaskConical size={16} />
 					</div>
 					<h3>Experiment pipeline</h3>
@@ -198,17 +226,18 @@ export function AtlasOverview({
 
 			<div className="atlas-quick-links">
 				<div>
-					<strong>Research is a process.</strong>
+					<strong>Every claim needs a source.</strong>
 					<span>
-						Collect sources, identify limitations, test your assumptions.
+						Collect sources, quote their limitations, then test your
+						assumptions.
 					</span>
 				</div>
 				<div className="atlas-quick-actions">
 					<button type="button" onClick={onAddPaper}>
-						<Plus size={16} /> Add paper
+						<Plus size={16} /> Add paper manually
 					</button>
 					<button type="button" onClick={onViewGaps}>
-						<Bookmark size={16} /> Explore gaps
+						<Bookmark size={16} /> Candidate gaps
 					</button>
 				</div>
 			</div>

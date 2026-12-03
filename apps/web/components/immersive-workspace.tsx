@@ -18,15 +18,14 @@ import {
 	FlaskConical,
 	FolderSearch,
 	GitCommitHorizontal,
+	HardDrive,
 	Layers3,
 	Menu,
 	Moon,
-	MoreHorizontal,
 	PanelRightClose,
 	PanelRightOpen,
 	Plus,
 	Search,
-	Sparkles,
 	Sun,
 	Target,
 	Trash2,
@@ -35,6 +34,8 @@ import {
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AddGapDialog } from "@/components/add-gap-dialog";
 import { AtlasOverview } from "@/components/atlas-overview";
+import { BrandMark } from "@/components/brand-mark";
+import { CaseStudyGuide } from "@/components/case-study-guide";
 import { EvidenceCard } from "@/components/citation-badge";
 import { EvidencePanel } from "@/components/evidence-panel";
 import { ExperimentResults } from "@/components/experiment-results";
@@ -46,6 +47,7 @@ import {
 } from "@/components/traceability-pipeline";
 import { useModalFocus } from "@/hooks/use-modal-focus";
 import { usePersistentState } from "@/hooks/use-persistent-state";
+import { caseStudy } from "@/lib/case-study";
 import { demoGaps, demoPapers, type Gap, type Paper } from "@/lib/demo-data";
 import {
 	currentGapReview,
@@ -91,34 +93,34 @@ const viewCopy: Record<
 	{ eyebrow: string; title: string; description: string }
 > = {
 	overview: {
-		eyebrow: "RE:GAP / RESEARCH OBSERVATORY",
-		title: "Knowledge constellation.",
+		eyebrow: "Overview",
+		title: "Research overview",
 		description:
-			"A considered space to investigate literature, trace evidence, and turn questions into experiments.",
+			"Follow one question from the literature to a reproducible result: papers, quoted evidence, candidate gaps and the experiments that test them.",
 	},
 	library: {
-		eyebrow: "LITERATURE / 01",
-		title: "A clearer view of the literature.",
+		eyebrow: "§1 · Literature",
+		title: "Paper library",
 		description:
-			"Keep sources organized, revisit limitations, and connect what you have read.",
+			"Imported and hand-entered sources, each with its provenance, limitations and the exact passages you have quoted from it.",
 	},
 	gaps: {
-		eyebrow: "DISCOVERY / 02",
-		title: "Explore what remains unanswered.",
+		eyebrow: "§2 · Research gaps",
+		title: "Candidate gaps",
 		description:
-			"Shortlist research questions, inspect their supporting papers, and challenge them before claiming novelty.",
+			"Questions the literature leaves open. Each candidate cites its supporting passages and keeps a record of how it was challenged.",
 	},
 	experiments: {
-		eyebrow: "VALIDATION / 03",
-		title: "Turn questions into experiments.",
+		eyebrow: "§3 · Experiments",
+		title: "Experiments and results",
 		description:
-			"Document a falsifiable hypothesis, a baseline, and a measurable outcome for every proposed test.",
+			"A falsifiable hypothesis, a baseline and a metric for every test, with original and perturbed results compared side by side.",
 	},
 	trace: {
-		eyebrow: "PROVENANCE / 04",
-		title: "Trace every claim to its source.",
+		eyebrow: "§4 · Provenance",
+		title: "Traceability",
 		description:
-			"Follow each candidate gap from the papers and quoted passages behind it to the experiments that test it.",
+			"Every candidate gap, followed from its papers and quoted passages to the experiments that test it.",
 	},
 };
 
@@ -255,10 +257,7 @@ export function ImmersiveWorkspace() {
 	const [sort, setSort] = useState<"newest" | "oldest" | "title">("newest");
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [inspectorOpen, setInspectorOpen] = useState(false);
-	const [inspection, setInspection] = useState<Inspection | null>({
-		kind: "paper",
-		id: "paper-1",
-	});
+	const [inspection, setInspection] = useState<Inspection | null>(null);
 	const [showAddPaper, setShowAddPaper] = useState(false);
 	const [paperSearch, setPaperSearch] = useState<{
 		query: string;
@@ -276,7 +275,7 @@ export function ImmersiveWorkspace() {
 	);
 	const [showSamples, setShowSamples] = usePersistentState<boolean>(
 		"regap:show-samples:v1",
-		true,
+		false,
 		isBooleanSetting,
 	);
 	const [savedGapIds, setSavedGapIds, savedReady] = usePersistentState<
@@ -349,6 +348,20 @@ export function ImmersiveWorkspace() {
 		() => [...customGaps, ...visibleSamples.gaps],
 		[customGaps, visibleSamples],
 	);
+	const workflowProgress = useMemo(() => {
+		const passages = customPapers.flatMap((paper) => paper.evidence ?? []);
+		return {
+			papers: customPapers.length,
+			passages: passages.length,
+			checkedPassages: passages.filter((item) => item.verified).length,
+			gaps: customGaps.length,
+			experiments: experiments.length,
+			results: experiments.reduce(
+				(sum, experiment) => sum + (experiment.results?.length ?? 0),
+				0,
+			),
+		};
+	}, [customPapers, customGaps, experiments]);
 	const hiddenSampleCount =
 		demoPapers.length +
 		demoGaps.length -
@@ -414,13 +427,6 @@ export function ImmersiveWorkspace() {
 		? traceChains.find((chain) => chain.gap.id === selectedGap.id)
 		: undefined;
 	const dataReady = papersReady && gapsReady && savedReady && experimentsReady;
-
-	useEffect(() => {
-		// The inspector is part of the three-column layout on wide screens.
-		if (window.matchMedia("(min-width: 1351px)").matches) {
-			setInspectorOpen(true);
-		}
-	}, []);
 
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
@@ -920,12 +926,12 @@ export function ImmersiveWorkspace() {
 					className={`regap-sidebar ${menuOpen ? "regap-sidebar--open" : ""}`}
 				>
 					<div className="brand-row">
-						<div className="brand-mark" aria-hidden="true">
-							<span>R</span>
-							<b>:</b>
-						</div>
+						<BrandMark className="brand-mark" />
 						<div className="brand-name">
-							re<span>:</span>gap<small>RESEARCH INTELLIGENCE</small>
+							<span className="brand-word">
+								Re<span>:</span>Gap
+							</span>
+							<small>Research workspace</small>
 						</div>
 						<button
 							type="button"
@@ -936,17 +942,7 @@ export function ImmersiveWorkspace() {
 							<X size={18} />
 						</button>
 					</div>
-					<div className="workspace-switcher">
-						<div className="workspace-switcher-icon">
-							<Sparkles size={18} />
-						</div>
-						<div>
-							<strong>My research space</strong>
-							<span>Personal workspace</span>
-						</div>
-						<ChevronRight size={16} />
-					</div>
-					<p className="sidebar-section-label">WORKSPACE</p>
+					<p className="sidebar-section-label">Workspace</p>
 					<nav aria-label="Main navigation" className="sidebar-navigation">
 						{navigation.map((item) => {
 							const Icon = item.icon;
@@ -971,7 +967,7 @@ export function ImmersiveWorkspace() {
 						})}
 					</nav>
 					<div className="sidebar-divider" />
-					<p className="sidebar-section-label">QUICK ACCESS</p>
+					<p className="sidebar-section-label">Library tools</p>
 					<div className="sidebar-navigation">
 						<button
 							type="button"
@@ -995,7 +991,9 @@ export function ImmersiveWorkspace() {
 						>
 							{showSamples ? <EyeOff size={19} /> : <Eye size={19} />}
 							<span>
-								{showSamples ? "Hide sample data" : "Show sample data"}
+								{showSamples
+									? "Hide illustrative samples"
+									: "Show illustrative samples"}
 							</span>
 						</button>
 						<button
@@ -1040,27 +1038,16 @@ export function ImmersiveWorkspace() {
 						</p>
 					)}
 					<div className="sidebar-spacer" />
-					<div className="sidebar-feature">
-						<div className="sidebar-feature-orb">
-							<Sparkles size={20} />
-						</div>
-						<strong>Good research asks better questions.</strong>
-						<p>
-							Every candidate gap is a hypothesis until the evidence is checked.
-						</p>
-						<button type="button" onClick={() => navigate("gaps")}>
-							Explore candidates <ArrowUpRight size={14} />
-						</button>
-					</div>
 					<div className="sidebar-footer">
-						<span className="footer-avatar">R</span>
+						<span className="footer-avatar" aria-hidden="true">
+							<HardDrive size={16} />
+						</span>
 						<div>
-							<strong>Re:Gap workspace</strong>
+							<strong>Local workspace</strong>
 							<span className="sidebar-footer-status">
-								Local research workspace
+								Saved in this browser · export to share
 							</span>
 						</div>
-						<MoreHorizontal size={18} />
 					</div>
 				</aside>
 
@@ -1075,7 +1062,7 @@ export function ImmersiveWorkspace() {
 							>
 								<Menu size={20} />
 							</button>
-							<span>Observatory</span>
+							<span>Re:Gap</span>
 							<ChevronRight size={14} />
 							<strong>
 								{navigation.find((item) => item.id === view)?.label}
@@ -1083,7 +1070,7 @@ export function ImmersiveWorkspace() {
 						</div>
 						<div className="topbar-system">
 							<span className="topbar-system-dot" aria-hidden="true" />
-							LOCAL-FIRST / NO SYNC
+							Local-first · no account
 						</div>
 						<div className="topbar-actions">
 							<form
@@ -1150,14 +1137,6 @@ export function ImmersiveWorkspace() {
 									<PanelRightOpen size={19} />
 								)}
 							</button>
-							<button
-								type="button"
-								className="topbar-avatar"
-								aria-label="My research workspace"
-								onClick={() => navigate("overview")}
-							>
-								RG
-							</button>
 						</div>
 					</header>
 
@@ -1168,15 +1147,7 @@ export function ImmersiveWorkspace() {
 									<span className="eyebrow-line" />
 									{content.eyebrow}
 								</p>
-								<h1>
-									{view === "overview" ? (
-										<>
-											Knowledge <em>constellation.</em>
-										</>
-									) : (
-										content.title
-									)}
-								</h1>
+								<h1>{content.title}</h1>
 								<p className="section-description">{content.description}</p>
 							</div>
 							<div className="section-action">
@@ -1232,6 +1203,27 @@ export function ImmersiveWorkspace() {
 								onAddPaper={() => setShowAddPaper(true)}
 								onViewGaps={() => navigate("gaps")}
 								onViewLibrary={() => navigate("library")}
+								onFindPapers={() => setPaperSearch({ query: "" })}
+								showingSamples={showSamples}
+								guide={
+									<CaseStudyGuide
+										study={caseStudy}
+										progress={workflowProgress}
+										onFindPaper={(title) =>
+											dataReady &&
+											setPaperSearch({ query: title, autoSearch: true })
+										}
+										onStep={(step) => {
+											if (!dataReady) return;
+											if (step === "papers") setPaperSearch({ query: "" });
+											else if (step === "evidence") navigate("library");
+											else if (step === "gap") {
+												navigate("gaps");
+												setShowAddGap(true);
+											} else navigate("experiments");
+										}}
+									/>
+								}
 							/>
 						)}
 
@@ -1382,7 +1374,8 @@ export function ImmersiveWorkspace() {
 								<div className="collection-toolbar">
 									<div>
 										<span className="collection-count">
-											{filteredExperiments.length} experiment plans
+											{filteredExperiments.length} experiment{" "}
+											{filteredExperiments.length === 1 ? "plan" : "plans"}
 										</span>
 										<span className="collection-subtitle">
 											· saved locally in this browser

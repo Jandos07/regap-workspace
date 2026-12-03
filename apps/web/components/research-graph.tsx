@@ -18,6 +18,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Gap, Paper } from "@/lib/demo-data";
 import type { Experiment } from "@/lib/research-data";
+import { BrandMark } from "./brand-mark";
 
 type Kind = "paper" | "gap" | "experiment";
 type View = "map" | "connections" | "list";
@@ -482,11 +483,9 @@ export function ResearchGraph({
 					)}
 					<div className="atlas-origin" aria-hidden="true">
 						<div className="atlas-origin-inner">
-							<div className="atlas-emblem">
-								<span className="atlas-emblem-cut" />
-							</div>
+							<BrandMark className="atlas-emblem-mark" />
 							<strong>Re:Gap</strong>
-							<small>THE RESEARCH SPACE</small>
+							<small>Evidence map</small>
 						</div>
 					</div>
 					{positions.map((node) => (
