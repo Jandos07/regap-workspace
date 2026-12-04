@@ -4,14 +4,17 @@ import test from "node:test";
 import {
 	doiUrl,
 	isAppearance,
+	isBooleanSetting,
 	isExperimentList,
 	isGapList,
 	isHttpUrl,
 	isPaperList,
 	isSavedIdList,
 	paperSourceUrl,
+	parseResultsFile,
 	parseWorkspaceExport,
 	predictionFlipped,
+	selectVisibleSamples,
 	summarizeResults,
 } from "./research-data.ts";
 import { buildResearchReport } from "./research-report.ts";
@@ -220,6 +223,75 @@ test("Crossref imports and their provenance survive backup validation", () => {
 		assert.equal(isPaperList([{ ...imported, provenance }]), false);
 });
 
+test("sample visibility keeps every sample when samples are shown", () => {
+	const samplePapers = [{ id: "paper-1" }, { id: "paper-2" }];
+	const sampleGaps = [{ id: "gap-1", sourceIds: ["paper-1"] }];
+	const visible = selectVisibleSamples({
+		showSamples: true,
+		samplePapers,
+		sampleGaps,
+		customGaps: [],
+		savedGapIds: [],
+		experiments: [],
+	});
+	assert.deepEqual(visible, { papers: samplePapers, gaps: sampleGaps });
+});
+
+test("hiding samples removes unreferenced samples only", () => {
+	const samplePapers = [
+		{ id: "paper-1" },
+		{ id: "paper-2" },
+		{ id: "paper-3" },
+		{ id: "paper-4" },
+		{ id: "paper-5" },
+	];
+	const sampleGaps = [
+		{ id: "gap-1", sourceIds: ["paper-1"] },
+		{ id: "gap-2", sourceIds: ["paper-2"] },
+		{ id: "gap-3", sourceIds: ["paper-5"] },
+		{ id: "gap-4", sourceIds: ["paper-5"] },
+	];
+	const visible = selectVisibleSamples({
+		showSamples: false,
+		samplePapers,
+		sampleGaps,
+		customGaps: [
+			{
+				id: "gap-custom-a",
+				sourceIds: ["manual-x", "paper-3"],
+				reviews: [{ sourceIds: ["paper-4"] }],
+			},
+		],
+		savedGapIds: ["gap-1"],
+		experiments: [{ gapId: "gap-2" }],
+	});
+	assert.deepEqual(
+		visible.gaps.map((gap) => gap.id),
+		["gap-1", "gap-2"],
+	);
+	assert.deepEqual(
+		visible.papers.map((paper) => paper.id),
+		["paper-1", "paper-2", "paper-3", "paper-4"],
+	);
+});
+
+test("hiding samples with no references leaves no sample records", () => {
+	const visible = selectVisibleSamples({
+		showSamples: false,
+		samplePapers: [{ id: "paper-1" }],
+		sampleGaps: [{ id: "gap-1", sourceIds: ["paper-1"] }],
+		customGaps: [],
+		savedGapIds: [],
+		experiments: [],
+	});
+	assert.deepEqual(visible, { papers: [], gaps: [] });
+});
+
+test("boolean settings validate strictly", () => {
+	assert.equal(isBooleanSetting(false), true);
+	assert.equal(isBooleanSetting("false"), false);
+});
+
 const pixel =
 	"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
@@ -319,4 +391,34 @@ test("research notebook lists recorded results without embedding images", () => 
 	assert.match(report, /\| CIFAR-10 test #1042 \| cat \| FGSM/);
 	assert.match(report, /≈ 8\/255/);
 	assert.doesNotMatch(report, /data:image/);
+});
+
+test("results files append to an experiment and skip already recorded IDs", () => {
+	const second = { ...result, id: "result-2", sampleId: "CIFAR-10 test #7" };
+	assert.deepEqual(parseResultsFile([result, second]), {
+		results: [result, second],
+		skipped: 0,
+	});
+	assert.deepEqual(parseResultsFile({ results: [result, second] }, [result]), {
+		results: [second],
+		skipped: 1,
+	});
+	for (const bad of [
+		[],
+		{},
+		"results",
+		[{ ...result, epsilon: 8 }],
+		[result, { ...result }],
+	])
+		assert.throws(() => parseResultsFile(bad), JSON.stringify(bad));
+	const many = Array.from({ length: 50 }, (_, i) => ({
+		...result,
+		id: `result-many-${i}`,
+	}));
+	assert.equal(parseResultsFile(many).results.length, 50);
+	assert.throws(
+		() => parseResultsFile(many, [{ ...result, id: "result-old" }]),
+		/49 more fit/,
+	);
+	assert.throws(() => parseResultsFile([...many, second]), /up to 50/);
 });
